@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // ── Ağ Ayarı ────────────────────────────────────────────────────────────────
 // Fiziksel cihazdan test için: bilgisayarın yerel IP adresini buraya yaz.
@@ -53,6 +54,20 @@ const api = axios.create({
     'Content-Type': 'application/json',
     'Accept': 'application/json',
   },
+});
+
+// ── Token Interceptor: Her istekte Authorization header ekler ────────────────
+api.interceptors.request.use(async (config) => {
+  try {
+    const token = await AsyncStorage.getItem('auth_token');
+    console.log(`[DEBUG AXIOS] Sending request to: ${config.url} | Token found:`, token ? `YES (starts with ${token.substring(0, 10)})` : 'NO');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+  } catch (e) {
+    console.error('[DEBUG AXIOS] AsyncStorage read error:', e);
+  }
+  return config;
 });
 
 // ── API Servisleri ───────────────────────────────────────────────────────────
@@ -110,10 +125,25 @@ export const apiService = {
     }
   },
 
+  // Session Kontrolü
+  checkSession: async () => {
+    try {
+      const response = await api.get('/api/check_session');
+      return response.data;
+    } catch (error) {
+      console.error('Check Session Error:', error);
+      throw error;
+    }
+  },
+
   // Auth İşlemleri
   login: async (username: string, password: string) => {
     try {
       const response = await api.post('/login', { username, password });
+      // Token'ı kaydet
+      if (response.data.token) {
+        await AsyncStorage.setItem('auth_token', response.data.token);
+      }
       return response.data;
     } catch (error) {
       console.error('Login Error:', error);
@@ -125,6 +155,10 @@ export const apiService = {
   socialLogin: async (provider: string, email: string, name: string, token?: string) => {
     try {
       const response = await api.post('/api/social_login', { provider, email, name, token });
+      // Token'ı kaydet
+      if (response.data.token) {
+        await AsyncStorage.setItem('auth_token', response.data.token);
+      }
       return response.data;
     } catch (error) {
       console.error('Social Login Error:', error);
@@ -132,16 +166,37 @@ export const apiService = {
     }
   },
 
-  // Ana Sayfa Verileri
-  getDashboardData: async () => {
+  // Çıkış Yap
+  logout: async () => {
     try {
-      const response = await api.get('/hedefleyici');
+      await AsyncStorage.removeItem('auth_token');
+      await api.post('/logout');
+    } catch (error) {
+      console.error('Logout Error:', error);
+    }
+  },
+
+  // ── Chatbot ─────────────────────────────────────────────────────────────────
+  sendChatMessage: async (content: string) => {
+    try {
+      const response = await api.post('/api/chat', { content });
       return response.data;
     } catch (error) {
-      console.error('Dashboard Error:', error);
+      console.error('Chat Message Error:', error);
       throw error;
     }
   },
+
+  getChatHistory: async () => {
+    try {
+      const response = await api.get('/api/chat/history');
+      return response.data;
+    } catch (error) {
+      console.error('Chat History Error:', error);
+      throw error;
+    }
+  },
+
 
   // Favori Soruları Getir
   getFavorites: async () => {

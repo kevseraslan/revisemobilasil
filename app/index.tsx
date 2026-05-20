@@ -7,6 +7,7 @@ import { MaterialIcons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -37,6 +38,29 @@ export default function SignInScreen() {
   // Focus states
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
+
+  // Otomatik Giriş Kontrolü
+  useEffect(() => {
+    const checkAutoLogin = async () => {
+      try {
+        const token = await AsyncStorage.getItem('auth_token');
+        if (token) {
+          setLoading(true);
+          const res = await apiService.checkSession();
+          if (res.success) {
+            router.replace('/home');
+          } else {
+            await AsyncStorage.removeItem('auth_token');
+          }
+        }
+      } catch (err) {
+        // Hata durumunda (ör. sunucu kapalıysa veya internet yoksa) sessizce kal
+      } finally {
+        setLoading(false);
+      }
+    };
+    checkAutoLogin();
+  }, []);
 
   // ── Google Auth ────────────────────────────────────────────────────────────
   const [request, response, promptAsync] = Google.useIdTokenAuthRequest({

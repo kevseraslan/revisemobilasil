@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, usePathname } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Animated, Dimensions, Image, StyleSheet, Text, TouchableOpacity, View, Modal, TouchableWithoutFeedback } from 'react-native';
+import { apiService } from '../services/api';
 
 const { width, height } = Dimensions.get('window');
 
@@ -61,6 +62,7 @@ export default function GlobalLayout({ children }: { children: React.ReactNode }
     { id: 'solve', icon: 'lightbulb-on', label: 'Soru Çöz', path: '/ai-solve' },
     { id: 'quiz', icon: 'brain', label: 'AI Quiz', path: '/ai-quiz' },
     { id: 'shorts', icon: 'play-box-multiple', label: 'AI Shorts', path: '/ai-shorts' },
+    { id: 'chat', icon: 'robot-excited', label: 'Akıllı Asistan', path: '/chat' },
   ];
 
   const navigate = (path: any) => {
@@ -169,8 +171,9 @@ export default function GlobalLayout({ children }: { children: React.ReactNode }
                   <View style={styles.sidebarFooter}>
                     <TouchableOpacity 
                       style={styles.logoutBtn}
-                      onPress={() => {
+                      onPress={async () => {
                         toggleSidebar(false);
+                        await apiService.logout();
                         router.replace('/');
                       }}
                     >

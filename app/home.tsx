@@ -39,6 +39,7 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0 });
   const [motivationQuote, setMotivationQuote] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const randomQuote = MOTIVATION_QUOTES[Math.floor(Math.random() * MOTIVATION_QUOTES.length)];
@@ -47,12 +48,22 @@ export default function HomeScreen() {
 
   const fetchDashboardData = async () => {
     try {
+      setError(null);
       const result = await apiService.getDashboardData();
       if (result.success) {
         setData(result);
+      } else {
+        setError(result.message || 'Veriler yüklenirken bir sorun oluştu.');
       }
-    } catch (error) {
-      console.error('Fetch Dashboard Error:', error);
+    } catch (err: any) {
+      console.error('Fetch Dashboard Error:', err);
+      if (err.message && err.message.includes('timeout')) {
+        setError('Bağlantı zaman aşımına uğradı. Sunucu yanıt vermiyor.');
+      } else if (err.response) {
+        setError(`Sunucu Hatası (${err.response.status}): Yetkisiz erişim veya sunucu hatası.`);
+      } else {
+        setError('Sunucuya bağlanılamadı. Wi-Fi veya IP adresinizi kontrol edin.');
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -118,12 +129,31 @@ export default function HomeScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
       >
         
+        {/* Error Banner */}
+        {error && (
+          <View style={styles.errorBanner}>
+            <MaterialIcons name="error-outline" size={24} color="#ffb4ab" style={{ marginRight: 10 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.errorTextTitle}>Bağlantı Hatası</Text>
+              <Text style={styles.errorTextDesc}>{error}</Text>
+            </View>
+            <TouchableOpacity onPress={fetchDashboardData} style={styles.retryButton}>
+              <Text style={styles.retryText}>Tekrar</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* Hero Section */}
         <View style={styles.heroSection}>
           <LinearGradient colors={['rgba(124, 77, 255, 0.2)', 'rgba(124, 77, 255, 0.05)']} style={styles.heroCard}>
             <View style={styles.heroContent}>
-              <View style={styles.planBadge}>
-                <Text style={styles.planBadgeText}>ACTIVE PLAN</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <View style={styles.planBadge}>
+                  <Text style={styles.planBadgeText}>ACTIVE PLAN</Text>
+                </View>
+                <Text style={{ color: '#cdbdff', fontSize: 14, fontWeight: 'bold' }}>
+                  Kullanıcı: {data?.username || 'Yükleniyor...'}
+                </Text>
               </View>
               <Text style={styles.heroTitle}>YKS 2026 Prep</Text>
               <Text style={styles.heroDesc}>
@@ -342,5 +372,12 @@ const styles = StyleSheet.create({
 
   // FAB
   fab: { position: 'absolute', bottom: 100, right: 24, width: 64, height: 64, borderRadius: 32, elevation: 10, shadowColor: COLORS.primaryContainer, shadowRadius: 15, shadowOpacity: 0.4 },
-  fabGradient: { flex: 1, borderRadius: 32, alignItems: 'center', justifyContent: 'center' }
+  fabGradient: { flex: 1, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+
+  // Error Banner
+  errorBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#3d1b1b', marginHorizontal: 24, padding: 16, borderRadius: 20, marginBottom: 20, borderWidth: 1, borderColor: '#ffb4ab' },
+  errorTextTitle: { color: '#ffb4ab', fontWeight: 'bold', fontSize: 14, marginBottom: 2 },
+  errorTextDesc: { color: '#e5e2e1', fontSize: 12 },
+  retryButton: { backgroundColor: '#ffb4ab', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, marginLeft: 10 },
+  retryText: { color: '#3d1b1b', fontWeight: 'bold', fontSize: 12 }
 });
